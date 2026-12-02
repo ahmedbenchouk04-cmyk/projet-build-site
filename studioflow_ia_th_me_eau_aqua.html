@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudioFlow IA — Générateur de Sites & Applications</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        serif: ['Newsreader', 'Georgia', 'Cambria', 'serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        cream: '#EBF7FA',
+                        parchment: '#F4FBFC',
+                        sand: '#DFF2F6',
+                        stoneLine: '#B8DCE5',
+                        ink: '#083344',
+                        inkMuted: '#335C67',
+                        terracotta: '#0E7490',
+                        terracottaHover: '#0891B2',
+                        aquaGlow: '#06B6D4',
+                    },
+                    boxShadow: {
+                        claudeCard: '0 4px 20px -2px rgba(8, 51, 68, 0.07), 0 1px 3px 0 rgba(14, 116, 144, 0.05)',
+                        artifact: '0 10px 30px -10px rgba(8, 51, 68, 0.10)',
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(180deg, #F4FBFC 0%, #EBF7FA 55%, #DFF2F6 100%);
+            color: #083344;
+        }
+
+        /* Canevas interactif discret en arrière-plan */
+        #interactive-bg {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .claude-app {
+            position: relative;
+            z-index: 1;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(14, 116, 144, 0.24);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(8, 145, 178, 0.42);
+        }
+
+        #device-frame {
+            transition: width 0.25s ease, height 0.25s ease;
+        }
+
+        .code-line {
+            display: table-row;
+        }
+        .code-line-num {
+            display: table-cell;
+            width: 3.25rem;
+            padding-right: 1rem;
+            text-align: right;
+            user-select: none;
+            color: #4D7C8A;
+            font-size: 12px;
+            line-height: 1.65;
+        }
+        .code-line-content {
+            display: table-cell;
+            white-space: pre;
+            color: #083344;
+            font-size: 12px;
+            line-height: 1.65;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen lg:h-screen flex lg:overflow-hidden selection:bg-aquaGlow/20 selection:text-ink">
+    <!-- Canevas interactif subtil de particules & maillage réactif à la souris -->
+    <canvas id="interactive-bg" aria-hidden="true"></canvas>
+
+    <div class="claude-app flex-1 flex w-full min-h-screen lg:h-full lg:overflow-hidden">
+
+        <!-- Overlay mobile pour la barre latérale -->
+        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-ink/25 backdrop-blur-[1px] z-30 hidden lg:hidden"></div>
+
+        <!-- 1. BARRE LATÉRALE GAUCHE COLLAPSIBLE (~260px) STYLE CLAUDE -->
+        <aside id="left-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[260px] bg-parchment/95 border-r border-stoneLine flex flex-col justify-between transition-all duration-200 ease-out transform -translate-x-full lg:translate-x-0 shrink-0">
+
+            <!-- Haut de la barre latérale -->
+            <div class="p-3 space-y-3 flex flex-col min-h-0 flex-1">
+                <!-- En-tête : Marque + bouton replier -->
+                <div class="flex items-center justify-between px-1 pt-0.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-6 h-6 rounded-md bg-terracotta text-white flex items-center justify-center shrink-0">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3l1.7 4.4L18 9.1l-4.3 1.7L12 15.2l-1.7-4.4L6 9.1l4.3-1.7L12 3z"/>
+                            </svg>
+                        </span>
+                        <span class="font-serif font-medium text-[15px] text-ink truncate">StudioFlow IA</span>
+                    </div>
+                    <button
+                        type="button"
+                        onclick="toggleSidebar()"
+                        title="Replier ou ouvrir la barre latérale"
+                        class="w-7 h-7 rounded-lg hover:bg-sand text-inkMuted hover:text-ink flex items-center justify-center transition cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            <line x1="9" y1="3" x2="9" y2="21"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Bouton principal "+ Nouveau projet / chat" -->
+                <button
+                    type="button"
+                    onclick="createNewProject()"
+                    class="w-full h-9 px-3 rounded-lg bg-terracotta hover:bg-terracottaHover text-white text-[13px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+                >
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>Nouveau projet / chat</span>
+                </button>
+
+                <!-- Sélecteur de mode / modèle avec pastille "Sans crédit" -->
+                <div class="bg-cream/80 border border-stoneLine rounded-xl p-2.5 space-y-1.5">
+                    <div class="flex items-center justify-between gap-1.5">
+                        <label for="ai-mode-select" class="text-[11px] font-medium text-inkMuted">Modèle / Mode IA</label>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-parchment text-terracotta border border-stoneLine shrink-0">
+                            Sans crédit
+                        </span>
+                    </div>
+                    <select
+                        id="ai-mode-select"
+                        onchange="handleModeChange(this.value)"
+                        class="w-full h-8 rounded-lg bg-parchment border border-stoneLine focus:border-terracotta focus:outline-none text-xs font-medium text-ink px-2 cursor-pointer transition"
+                    >
+                        <option value="Auto (Sans crédit)" selected>Auto (Sans crédit)</option>
+                        <option value="DeepSeek Coder">DeepSeek Coder</option>
+                        <option value="Gemini Flash">Gemini Flash</option>
+                        <option value="Qwen Coder">Qwen Coder</option>
+                        <option value="Llama Local (Ollama)">Llama Local (Ollama)</option>
+                    </select>
+                </div>
+
+                <!-- Liste concise des créations récentes -->
+                <div class="flex-1 flex flex-col min-h-0 pt-1">
+                    <div class="flex items-center justify-between px-1.5 mb-1.5">
+                        <span class="text-[11px] font-medium text-inkMuted">Créations récentes</span>
+                        <button
+                            type="button"
+                            onclick="clearAllProjects()"
+                            title="Tout effacer"
+                            class="text-[11px] text-inkMuted hover:text-terracotta transition cursor-pointer"
+                        >
+                            Effacer
+                        </button>
+                    </div>
+                    <div id="recent-projects-list" class="flex-1 overflow-y-auto space-y-1 pr-0.5">
+                        <!-- Injecté dynamiquement -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pied de barre latérale : Moto Peach • Illimité -->
+            <div class="p-3 border-t border-stoneLine bg-parchment/90">
+                <div class="flex items-center gap-2.5 px-1.5 py-1 rounded-lg">
+                    <div class="w-7 h-7 rounded-full bg-terracotta/15 border border-terracotta/30 text-terracotta font-semibold text-xs flex items-center justify-center shrink-0">
+                        MP
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-medium text-ink truncate">Moto Peach</div>
+                        <div class="text-[11px] text-inkMuted flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+                            <span>Illimité</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 2. ZONE PRINCIPALE (CONVERSATION / ACCUEIL + ESPACE APERÇU/CODE À DROITE SI PROJET ACTIF) -->
+        <div class="flex-1 flex flex-col lg:flex-row min-w-0 min-h-screen lg:h-full lg:overflow-hidden">
+
+            <!-- Colonne centrale / principale -->
+            <main id="main-column" class="flex-1 flex flex-col min-w-0 min-h-[620px] lg:min-h-0 lg:overflow-hidden">
+
+                <!-- Barre supérieure discrète -->
+                <header class="h-12 min-h-[48px] px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button
+                            type="button"
+                            id="open-sidebar-btn"
+                            onclick="toggleSidebar()"
+                            title="Ouvrir la barre latérale"
+                            class="w-8 h-8 rounded-lg hover:bg-sand text-inkMuted hover:text-ink flex items-center justify-center transition cursor-pointer lg:hidden"
+                        >
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                <line x1="9" y1="3" x2="9" y2="21"/>
+                            </svg>
+                        </button>
+                        <button
+                            type="button"
+                            id="desktop-expand-sidebar-btn"
+                            onclick="toggleSidebar()"
+                            title="Afficher la barre latérale"
+                            class="hidden w-8 h-8 rounded-lg hover:bg-sand text-inkMuted hover:text-ink items-center justify-center transition cursor-pointer"
+                        >
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                <line x1="9" y1="3" x2="9" y2="21"/>
+                            </svg>
+                        </button>
+                        <span id="active-mode-pill" class="text-xs text-inkMuted truncate">Auto (Sans crédit)</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <!-- Bouton pause/reprise du canevas interactif -->
+                        <button
+                            type="button"
+                            id="canvas-toggle-btn"
+                            onclick="toggleBackgroundCanvas()"
+                            title="Mettre en pause ou relancer le fond interactif"
+                            class="h-7 px-2.5 rounded-full bg-parchment hover:bg-sand border border-stoneLine text-[11px] font-medium text-inkMuted hover:text-ink flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                            <span id="canvas-dot" class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+                            <span id="canvas-label">Fond actif</span>
+                        </button>
+
+                        <!-- Action Exporter (.html) visible en haut à droite quand un projet est actif -->
+                        <button
+                            type="button"
+                            id="export-html-btn"
+                            onclick="exportActiveHtml()"
+                            class="hidden h-7 px-3 rounded-lg bg-terracotta hover:bg-terracottaHover text-white text-xs font-medium items-center gap-1.5 transition cursor-pointer shadow-xs"
+                        >
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            <span>Exporter (.html)</span>
+                        </button>
+                    </div>
+                </header>
+
+                <!-- ÉTAT 1 : ACCUEIL CENTRÉ STYLE CLAUDE -->
+                <div id="welcome-state" class="flex-1 flex flex-col items-center justify-center px-4 pb-10 overflow-y-auto">
+                    <div class="w-full max-w-[680px] flex flex-col items-center">
+                        <!-- Emblème discret + Titre centré style Claude -->
+                        <div class="w-9 h-9 rounded-full bg-terracotta/12 text-terracotta flex items-center justify-center mb-3">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3z"/>
+                            </svg>
+                        </div>
+                        <h1 class="font-serif font-normal text-[28px] sm:text-[34px] text-ink text-center tracking-tight mb-6">
+                            Que créons-nous aujourd'hui ?
+                        </h1>
+
+                        <!-- Emplacement de la carte prompt centrée -->
+                        <div id="welcome-composer-slot" class="w-full"></div>
+
+                        <!-- Pilules d'idées rapides sous la carte -->
+                        <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                            <button
+                                type="button"
+                                onclick="triggerQuickIdea('studio')"
+                                class="px-3 py-1.5 rounded-full bg-parchment hover:bg-sand border border-stoneLine text-xs font-medium text-ink transition cursor-pointer"
+                            >
+                                Studio beat & musique
+                            </button>
+                            <button
+                                type="button"
+                                onclick="triggerQuickIdea('portfolio')"
+                                class="px-3 py-1.5 rounded-full bg-parchment hover:bg-sand border border-stoneLine text-xs font-medium text-ink transition cursor-pointer"
+                            >
+                                Portfolio créatif
+                            </button>
+                            <button
+                                type="button"
+                                onclick="triggerQuickIdea('sneakers')"
+                                class="px-3 py-1.5 rounded-full bg-parchment hover:bg-sand border border-stoneLine text-xs font-medium text-ink transition cursor-pointer"
+                            >
+                                Boutique sneakers
+                            </button>
+                            <button
+                                type="button"
+                                onclick="triggerQuickIdea('arcade')"
+                                class="px-3 py-1.5 rounded-full bg-parchment hover:bg-sand border border-stoneLine text-xs font-medium text-ink transition cursor-pointer"
+                            >
+                                Mini-jeu arcade
+                            </button>
+                            <button
+                                type="button"
+                                onclick="triggerQuickIdea('app')"
+                                class="px-3 py-1.5 rounded-full bg-parchment hover:bg-sand border border-stoneLine text-xs font-medium text-ink transition cursor-pointer"
+                            >
+                                App tâches & calculatrice
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ÉTAT 2 : CONVERSATION ACTIVE + COMPOSER EN BAS -->
+                <div id="active-conversation-state" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden">
+                    <div id="messages-scroll" class="flex-1 overflow-y-auto px-4 sm:px-6 py-3">
+                        <div id="messages-list" class="max-w-[680px] mx-auto space-y-5 pb-6">
+                            <!-- Messages générés -->
+                        </div>
+                    </div>
+
+                    <div class="px-4 sm:px-6 pb-3 pt-1 shrink-0">
+                        <div id="bottom-composer-slot" class="max-w-[680px] mx-auto"></div>
+                    </div>
+                </div>
+
+            </main>
+
+            <!-- 3. ESPACE APERÇU / CODE À DROITE (OUVERT LORSQU'UN PROJET EST ACTIF) -->
+            <section id="right-artifact-pane" class="hidden w-full lg:w-[52%] xl:w-[55%] bg-parchment/95 border-t lg:border-t-0 lg:border-l border-stoneLine flex flex-col min-h-[540px] lg:min-h-0 shrink-0">
+
+                <!-- Barre d'outils de l'espace Aperçu / Code -->
+                <div class="h-12 px-3 sm:px-4 border-b border-stoneLine bg-parchment flex items-center justify-between gap-2 shrink-0">
+                    <!-- Onglets Aperçu / Code -->
+                    <div class="flex items-center gap-1 bg-cream p-1 rounded-lg border border-stoneLine">
+                        <button
+                            type="button"
+                            id="tab-preview"
+                            onclick="switchArtifactTab('preview')"
+                            class="px-3 py-1 rounded-md text-xs font-medium bg-parchment text-ink border border-stoneLine transition cursor-pointer"
+                        >
+                            Aperçu
+                        </button>
+                        <button
+                            type="button"
+                            id="tab-code"
+                            onclick="switchArtifactTab('code')"
+                            class="px-3 py-1 rounded-md text-xs font-medium text-inkMuted hover:text-ink border border-transparent transition cursor-pointer"
+                        >
+                            Code
+                        </button>
+                    </div>
+
+                    <!-- Sélecteur PC / Tablette / Mobile -->
+                    <div id="viewport-selector" class="hidden sm:flex items-center gap-1 bg-cream p-1 rounded-lg border border-stoneLine">
+                        <button
+                            type="button"
+                            id="vp-pc"
+                            onclick="setViewport('pc')"
+                            class="px-2.5 py-1 rounded-md text-xs font-medium bg-parchment text-ink border border-stoneLine transition cursor-pointer"
+                        >
+                            PC
+                        </button>
+                        <button
+                            type="button"
+                            id="vp-tablet"
+                            onclick="setViewport('tablet')"
+                            class="px-2.5 py-1 rounded-md text-xs font-medium text-inkMuted hover:text-ink border border-transparent transition cursor-pointer"
+                        >
+                            Tablette
+                        </button>
+                        <button
+                            type="button"
+                            id="vp-mobile"
+                            onclick="setViewport('mobile')"
+                            class="px-2.5 py-1 rounded-md text-xs font-medium text-inkMuted hover:text-ink border border-transparent transition cursor-pointer"
+                        >
+                            Mobile
+                        </button>
+                    </div>
+
+                    <!-- Titre court du projet actif -->
+                    <span id="artifact-project-title" class="text-xs font-medium text-inkMuted truncate max-w-[140px]">Projet</span>
+                </div>
+
+                <!-- Vue Aperçu (iframe srcdoc) -->
+                <div id="artifact-preview-view" class="flex-1 flex items-center justify-center p-3 sm:p-4 bg-cream/70 overflow-auto">
+                    <div id="device-frame" class="w-full h-full bg-white rounded-xl border border-stoneLine shadow-artifact overflow-hidden">
+                        <iframe
+                            id="preview-iframe"
+                            title="Aperçu interactif du site ou de l'application"
+                            class="w-full h-full border-0"
+                            sandbox="allow-scripts allow-forms allow-modals"
+                        ></iframe>
+                    </div>
+                </div>
+
+                <!-- Vue Code source HTML autonome + bouton Copier le code -->
+                <div id="artifact-code-view" class="hidden flex-1 flex-col bg-parchment overflow-hidden">
+                    <div class="h-10 px-4 border-b border-stoneLine bg-cream/60 flex items-center justify-between text-xs shrink-0">
+                        <span id="code-stats" class="font-mono text-inkMuted">index.html</span>
+                        <button
+                            type="button"
+                            onclick="copySourceCode()"
+                            class="px-3 py-1 rounded-md bg-parchment hover:bg-sand text-ink border border-stoneLine font-medium flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                            <svg class="w-3.5 h-3.5 text-terracotta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                            </svg>
+                            <span id="copy-code-text">Copier le code</span>
+                        </button>
+                    </div>
+                    <div class="flex-1 overflow-auto p-3 sm:p-4 font-mono">
+                        <div id="source-code-lines" class="table w-full border-collapse"></div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </div>
+
+    <!-- CARTE PROMPT CENTRÉE STYLE CLAUDE (DÉPLACÉE DYNAMIQUEMENT ENTRE ACCUEIL ET BAS DE CONVERSATION) -->
+    <div id="claude-composer-card" class="w-full bg-parchment border border-stoneLine rounded-2xl shadow-claudeCard p-3.5 transition-all focus-within:border-terracotta/50">
+        <textarea
+            id="prompt-textarea"
+            rows="3"
+            placeholder="Décrivez le site web ou l'application à créer (ex. : un studio beat, un portfolio, une boutique sneakers, un mini-jeu ou une app tâches & calculatrice)..."
+            class="w-full bg-transparent text-ink placeholder:text-inkMuted/75 text-[15px] leading-relaxed resize-none focus:outline-none px-1"
+            onkeydown="handleComposerKeydown(event)"
+        ></textarea>
+
+        <!-- Pilules d'ajustement rapide lorsque le prompt card est en bas pendant un projet actif -->
+        <div id="active-tweak-pills" class="hidden flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-stoneLine/70">
+            <button
+                type="button"
+                onclick="applyRefinement('darker')"
+                class="px-2.5 py-1 rounded-full bg-cream hover:bg-sand border border-stoneLine text-[11px] font-medium text-ink transition cursor-pointer"
+            >
+                Thème sombre
+            </button>
+            <button
+                type="button"
+                onclick="applyRefinement('modern')"
+                class="px-2.5 py-1 rounded-full bg-cream hover:bg-sand border border-stoneLine text-[11px] font-medium text-ink transition cursor-pointer"
+            >
+                Style moderne
+            </button>
+            <button
+                type="button"
+                onclick="applyRefinement('section')"
+                class="px-2.5 py-1 rounded-full bg-cream hover:bg-sand border border-stoneLine text-[11px] font-medium text-ink transition cursor-pointer"
+            >
+                + Section
+            </button>
+            <button
+                type="button"
+                onclick="applyRefinement('dynamic')"
+                class="px-2.5 py-1 rounded-full bg-cream hover:bg-sand border border-stoneLine text-[11px] font-medium text-ink transition cursor-pointer"
+            >
+                Plus dynamique
+            </button>
+        </div>
+
+        <!-- Barre inférieure : statut du modèle + bouton d'envoi terracotta -->
+        <div class="flex items-center justify-between gap-2 mt-2.5 pt-1">
+            <span id="composer-hint" class="text-[11px] text-inkMuted truncate">
+                Auto (Sans crédit) • Entrée pour générer
+            </span>
+            <button
+                type="button"
+                id="send-prompt-btn"
+                onclick="submitPrompt()"
+                title="Générer"
+                class="h-8 px-3.5 rounded-xl bg-terracotta hover:bg-terracottaHover text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer shrink-0"
+            >
+                <svg id="send-spinner" class="hidden w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <span id="send-btn-label">Envoyer</span>
+                <svg id="send-arrow-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline points="12 5 19 12 12 19"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODALE RENOMMER UN PROJET -->
+    <div id="rename-modal" class="hidden fixed inset-0 z-50 bg-ink/35 backdrop-blur-[1px] flex items-center justify-center p-4">
+        <div class="bg-parchment border border-stoneLine rounded-2xl max-w-sm w-full p-5 shadow-artifact">
+            <h3 class="font-serif font-medium text-lg text-ink mb-3">Renommer le projet</h3>
+            <input
+                type="text"
+                id="rename-input"
+                class="w-full h-9 rounded-lg bg-cream border border-stoneLine focus:border-terracotta focus:outline-none px-3 text-sm text-ink mb-4"
+                onkeydown="if(event.key==='Enter') confirmRename()"
+            >
+            <div class="flex justify-end gap-2">
+                <button
+                    type="button"
+                    onclick="closeRenameModal()"
+                    class="px-3.5 py-1.5 rounded-lg bg-cream hover:bg-sand border border-stoneLine text-xs font-medium text-ink transition cursor-pointer"
+                >
+                    Annuler
+                </button>
+                <button
+                    type="button"
+                    onclick="confirmRename()"
+                    class="px-3.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracottaHover text-white text-xs font-medium transition cursor-pointer"
+                >
+                    Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST DISCRET -->
+    <div
+        id="toast"
+        class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full bg-parchment border border-stoneLine text-xs font-medium text-ink shadow-claudeCard transform translate-y-14 opacity-0 transition-all duration-200 pointer-events-none flex items-center gap-2"
+    >
+        <span class="w-2 h-2 rounded-full bg-terracotta"></span>
+        <span id="toast-message">Prêt</span>
+    </div>
+
+    <script>
+        /**
+         * StudioFlow IA — Générateur autonome de sites web et d'applications en français
+         * Inspiré de l'interface chaleureuse Claude (#F4F1EA / #FAF9F6 / #C96442)
+         * Fonctionne 100% hors ligne sans clé API externe ni crédits.
+         */
+        const appState = {
+            aiMode: 'Auto (Sans crédit)',
+            projects: [],
+            activeProjectId: null,
+            bgRunning: true,
+            sidebarCollapsedDesktop: false,
+            renamingId: null
+        };
+
+        const TEMPLATES = {
+            studio: {
+                defaultTitle: 'Studio Beat & Musique',
+                brand: 'Kora Sound Studio',
+                prompt: 'Créer un site de studio beat & musique avec lecteur audio interactif, catalogue de beats et réservation de session'
+            },
+            portfolio: {
+                defaultTitle: 'Portfolio Créatif',
+                brand: 'Atelier Solène',
+                prompt: 'Créer un portfolio créatif élégant présentant des projets web, identités visuelles et réalisations interactives'
+            },
+            sneakers: {
+                defaultTitle: 'Boutique Sneakers',
+                brand: 'Sole & Yard',
+                prompt: 'Créer une boutique sneakers & street avec filtres par catégorie et panier d’achat interactif'
+            },
+            arcade: {
+                defaultTitle: 'Mini-Jeu Arcade',
+                brand: 'Pulse Hop',
+                prompt: 'Créer un mini-jeu arcade jouable au clavier ou au clic avec score et meilleur score'
+            },
+            app: {
+                defaultTitle: 'App Tâches & Calculatrice',
+                brand: 'Bloc & Calcul',
+                prompt: 'Créer une application web complète avec liste de tâches interactive et calculatrice intégrée'
+            }
+        };
+
+        // ============================================================
+        // FOND INTERACTIF PARTICULES & MAILLAGE RÉACTIF À LA SOURIS
+        // ============================================================
+        const bgCanvas = document.getElementById('interactive-bg');
+        const bgCtx = bgCanvas.getContext('2d');
+        let bgPoints = [];
+        let bgRafId = null;
+        const pointer = { x: -9999, y: -9999, radius: 130 };
+
+        function setupBackgroundCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            bgCanvas.width = Math.floor(window.innerWidth * dpr);
+            bgCanvas.height = Math.floor(window.innerHeight * dpr);
+            bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const count = Math.min(64, Math.max(22, Math.floor((window.innerWidth * window.innerHeight) / 30000)));
+            bgPoints = Array.from({ length: count }, () => ({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                vx: (Math.random() - 0.5) * 0.3,
+                vy: (Math.random() - 0.5) * 0.3,
+                r: 1.5 + Math.random() * 1.6
+            }));
+        }
+
+        function renderBackgroundFrame() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            bgCtx.clearRect(0, 0, w, h);
+
+            if (pointer.x > 0 && pointer.y > 0) {
+                const radGrad = bgCtx.createRadialGradient(pointer.x, pointer.y, 8, pointer.x, pointer.y, 220);
+                radGrad.addColorStop(0, 'rgba(6, 182, 212, 0.14)');
+                radGrad.addColorStop(0.55, 'rgba(14, 116, 144, 0.06)');
+                radGrad.addColorStop(1, 'rgba(14, 116, 144, 0)');
+                bgCtx.fillStyle = radGrad;
+                bgCtx.fillRect(0, 0, w, h);
+            }
+
+            for (let i = 0; i < bgPoints.length; i++) {
+                const p = bgPoints[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.x < 0 || p.x > w) p.vx *= -1;
+                if (p.y < 0 || p.y > h) p.vy *= -1;
+
+                const dx = pointer.x - p.x;
+                const dy = pointer.y - p.y;
+                const d = Math.hypot(dx, dy);
+                if (d < pointer.radius && d > 0.1) {
+                    const force = (pointer.radius - d) / pointer.radius;
+                    p.x += (dx / d) * force * 1.05;
+                    p.y += (dy / d) * force * 1.05;
+                }
+
+                bgCtx.beginPath();
+                bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                bgCtx.fillStyle = 'rgba(14, 116, 144, 0.30)';
+                bgCtx.fill();
+
+                if (d < pointer.radius) {
+                    const rippleAlpha = (1 - d / pointer.radius) * 0.22;
+                    bgCtx.beginPath();
+                    bgCtx.arc(p.x, p.y, p.r + 4.5, 0, Math.PI * 2);
+                    bgCtx.strokeStyle = `rgba(6, 182, 212, ${rippleAlpha.toFixed(3)})`;
+                    bgCtx.lineWidth = 1;
+                    bgCtx.stroke();
+                }
+
+                for (let j = i + 1; j < bgPoints.length; j++) {
+                    const p2 = bgPoints[j];
+                    const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+                    if (dist < 115) {
+                        const alpha = (1 - dist / 115) * 0.14;
+                        bgCtx.beginPath();
+                        bgCtx.moveTo(p.x, p.y);
+                        bgCtx.lineTo(p2.x, p2.y);
+                        bgCtx.strokeStyle = `rgba(8, 145, 178, ${alpha.toFixed(3)})`;
+                        bgCtx.lineWidth = 1;
+                        bgCtx.stroke();
+                    }
+                }
+            }
+
+            if (appState.bgRunning) {
+                bgRafId = requestAnimationFrame(renderBackgroundFrame);
+            } else {
+                bgRafId = null;
+            }
+        }
+
+        function toggleBackgroundCanvas() {
+            appState.bgRunning = !appState.bgRunning;
+            const dot = document.getElementById('canvas-dot');
+            const lbl = document.getElementById('canvas-label');
+            if (appState.bgRunning) {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-terracotta';
+                lbl.textContent = 'Fond actif';
+                if (!bgRafId) renderBackgroundFrame();
+                showToast('Fond interactif relancé');
+            } else {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-stone-400';
+                lbl.textContent = 'Fond en pause';
+                if (bgRafId) {
+                    cancelAnimationFrame(bgRafId);
+                    bgRafId = null;
+                }
+                bgCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                showToast('Fond interactif mis en pause');
+            }
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            pointer.x = e.clientX;
+            pointer.y = e.clientY;
+        });
+
+        window.addEventListener('mouseleave', () => {
+            pointer.x = -9999;
+            pointer.y = -9999;
+        });
+
+        window.addEventListener('resize', setupBackgroundCanvas);
+
+        // ============================================================
+        // INITIALISATION & NAVIGATION
+        // ============================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            setupBackgroundCanvas();
+            renderBackgroundFrame();
+            mountComposer('welcome');
+            renderRecentProjects();
+            syncInterfaceState();
+        });
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            el.classList.remove('translate-y-14', 'opacity-0');
+            clearTimeout(window.__toastTimeout);
+            window.__toastTimeout = setTimeout(() => {
+                el.classList.add('translate-y-14', 'opacity-0');
+            }, 2200);
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('left-sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            const expandBtn = document.getElementById('desktop-expand-sidebar-btn');
+
+            if (window.innerWidth < 1024) {
+                const closed = sidebar.classList.contains('-translate-x-full');
+                if (closed) {
+                    sidebar.classList.remove('-translate-x-full');
+                    overlay.classList.remove('hidden');
+                } else {
+                    sidebar.classList.add('-translate-x-full');
+                    overlay.classList.add('hidden');
+                }
+            } else {
+                appState.sidebarCollapsedDesktop = !appState.sidebarCollapsedDesktop;
+                if (appState.sidebarCollapsedDesktop) {
+                    sidebar.classList.add('lg:hidden');
+                    expandBtn.classList.remove('hidden');
+                    expandBtn.classList.add('lg:flex');
+                } else {
+                    sidebar.classList.remove('lg:hidden');
+                    expandBtn.classList.add('hidden');
+                    expandBtn.classList.remove('lg:flex');
+                }
+            }
+        }
+
+        function handleModeChange(mode) {
+            appState.aiMode = mode;
+            document.getElementById('active-mode-pill').textContent = mode;
+            document.getElementById('composer-hint').textContent = `${mode} • Entrée pour générer`;
+            showToast(`Mode sélectionné : ${mode}`);
+        }
+
+        function mountComposer(location) {
+            const card = document.getElementById('claude-composer-card');
+            const welcomeSlot = document.getElementById('welcome-composer-slot');
+            const bottomSlot = document.getElementById('bottom-composer-slot');
+            const tweakPills = document.getElementById('active-tweak-pills');
+            const textarea = document.getElementById('prompt-textarea');
+
+            if (location === 'welcome') {
+                if (!welcomeSlot.contains(card)) welcomeSlot.appendChild(card);
+                tweakPills.classList.add('hidden');
+                tweakPills.classList.remove('flex');
+                textarea.rows = 3;
+                textarea.placeholder = "Décrivez le site web ou l'application à créer (ex. : un studio beat, un portfolio, une boutique sneakers, un mini-jeu ou une app tâches & calculatrice)...";
+            } else {
+                if (!bottomSlot.contains(card)) bottomSlot.appendChild(card);
+                tweakPills.classList.remove('hidden');
+                tweakPills.classList.add('flex');
+                textarea.rows = 2;
+                textarea.placeholder = "Demandez une modification (ex. : ajoute une section contact, passe en thème sombre, rends l'interface plus dynamique)...";
+            }
+        }
+
+        function createNewProject() {
+            appState.activeProjectId = null;
+            document.getElementById('prompt-textarea').value = '';
+            mountComposer('welcome');
+            renderRecentProjects();
+            syncInterfaceState();
+            if (window.innerWidth < 1024) {
+                document.getElementById('left-sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+            document.getElementById('prompt-textarea').focus();
+        }
+
+        function selectProject(id) {
+            const found = appState.projects.find(p => p.id === id);
+            if (!found) return;
+            appState.activeProjectId = id;
+            mountComposer('conversation');
+            renderRecentProjects();
+            syncInterfaceState();
+            if (window.innerWidth < 1024) {
+                document.getElementById('left-sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+        }
+
+        function openRenameModal(id) {
+            const proj = appState.projects.find(p => p.id === id);
+            if (!proj) return;
+            appState.renamingId = id;
+            const input = document.getElementById('rename-input');
+            input.value = proj.title;
+            document.getElementById('rename-modal').classList.remove('hidden');
+            input.focus();
+            input.select();
+        }
+
+        function closeRenameModal() {
+            appState.renamingId = null;
+            document.getElementById('rename-modal').classList.add('hidden');
+        }
+
+        function confirmRename() {
+            const val = document.getElementById('rename-input').value.trim();
+            if (val && appState.renamingId) {
+                const proj = appState.projects.find(p => p.id === appState.renamingId);
+                if (proj) {
+                    proj.title = val;
+                    proj.brand = val;
+                    proj.code = buildStandaloneAppHtml(proj);
+                    renderRecentProjects();
+                    if (appState.activeProjectId === proj.id) syncInterfaceState();
+                    showToast('Projet renommé');
+                }
+            }
+            closeRenameModal();
+        }
+
+        function deleteProject(id) {
+            appState.projects = appState.projects.filter(p => p.id !== id);
+            if (appState.activeProjectId === id) {
+                appState.activeProjectId = appState.projects[0] ? appState.projects[0].id : null;
+                if (!appState.activeProjectId) mountComposer('welcome');
+            }
+            renderRecentProjects();
+            syncInterfaceState();
+            showToast('Création supprimée');
+        }
+
+        function clearAllProjects() {
+            if (!appState.projects.length) return;
+            appState.projects = [];
+            appState.activeProjectId = null;
+            mountComposer('welcome');
+            renderRecentProjects();
+            syncInterfaceState();
+            showToast('Historique vidé');
+        }
+
+        function renderRecentProjects() {
+            const list = document.getElementById('recent-projects-list');
+            if (!appState.projects.length) {
+                list.innerHTML = `<p class="text-[11px] text-inkMuted px-2 py-2">Aucune création pour l'instant.</p>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            appState.projects.forEach(proj => {
+                const active = proj.id === appState.activeProjectId;
+                const row = document.createElement('div');
+                row.className = `group flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-xs cursor-pointer transition ${
+                    active ? 'bg-sand text-ink font-medium' : 'text-ink/85 hover:bg-cream'
+                }`;
+                row.onclick = () => selectProject(proj.id);
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'truncate flex-1';
+                titleSpan.textContent = proj.title;
+
+                const actionsDiv = document.createElement('div');
+                actionsDiv.className = 'flex items-center gap-0.5 opacity-80 sm:opacity-0 group-hover:opacity-100 transition shrink-0';
+
+                const renBtn = document.createElement('button');
+                renBtn.type = 'button';
+                renBtn.title = 'Renommer';
+                renBtn.className = 'p-1 rounded hover:bg-parchment text-inkMuted hover:text-ink cursor-pointer';
+                renBtn.innerHTML = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`;
+                renBtn.onclick = (e) => { e.stopPropagation(); openRenameModal(proj.id); };
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.title = 'Supprimer';
+                delBtn.className = 'p-1 rounded hover:bg-parchment text-inkMuted hover:text-terracotta cursor-pointer';
+                delBtn.innerHTML = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>`;
+                delBtn.onclick = (e) => { e.stopPropagation(); deleteProject(proj.id); };
+
+                actionsDiv.appendChild(renBtn);
+                actionsDiv.appendChild(delBtn);
+                row.appendChild(titleSpan);
+                row.appendChild(actionsDiv);
+                list.appendChild(row);
+            });
+        }
+
+        // ============================================================
+        // GÉNÉRATION & AJUSTEMENTS EN DIRECT
+        // ============================================================
+        function handleComposerKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submitPrompt();
+            }
+        }
+
+        function inferTemplateKey(text) {
+            const q = text.toLowerCase();
+            if (q.includes('jeu') || q.includes('arcade') || q.includes('score') || q.includes('game')) return 'arcade';
+            if (q.includes('sneaker') || q.includes('boutique') || q.includes('panier') || q.includes('shop') || q.includes('produit')) return 'sneakers';
+            if (q.includes('tâche') || q.includes('tache') || q.includes('calcul') || q.includes('todo') || q.includes('app')) return 'app';
+            if (q.includes('portfolio') || q.includes('freelance') || q.includes('créatif') || q.includes('cv')) return 'portfolio';
+            if (q.includes('beat') || q.includes('musique') || q.includes('studio') || q.includes('audio') || q.includes('son')) return 'studio';
+            return 'app';
+        }
+
+        function parseCustomBrand(text, fallback) {
+            const match = text.match(/(?:pour|nommé|nommée|appelé|appelée)\s+["«]?([A-Za-zÀ-ÿ0-9&\s'-]{2,26})["»]?/i);
+            if (match && match[1]) {
+                const clean = match[1].trim().split(/[.,!?\n]/)[0].trim();
+                const words = clean.split(/\s+/).slice(0, 3);
+                if (words.length && words[0].length > 1) {
+                    return words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                }
+            }
+            return fallback;
+        }
+
+        function triggerQuickIdea(key) {
+            const tpl = TEMPLATES[key];
+            if (!tpl) return;
+            document.getElementById('prompt-textarea').value = tpl.prompt;
+            runCreation(tpl.prompt, key, tpl.defaultTitle, tpl.brand);
+        }
+
+        function submitPrompt() {
+            const textarea = document.getElementById('prompt-textarea');
+            const raw = textarea.value.trim();
+            if (!raw) {
+                showToast('Écrivez une idée de site ou d’application');
+                textarea.focus();
+                return;
+            }
+
+            const activeProj = appState.projects.find(p => p.id === appState.activeProjectId);
+            if (activeProj) {
+                applyFollowUpPrompt(activeProj, raw);
+                textarea.value = '';
+                return;
+            }
+
+            const key = inferTemplateKey(raw);
+            const tpl = TEMPLATES[key] || TEMPLATES.app;
+            const title = parseCustomBrand(raw, tpl.defaultTitle);
+            textarea.value = '';
+            runCreation(raw, key, title, title);
+        }
+
+        function runCreation(promptText, templateKey, title, brand) {
+            setGeneratingUi(true);
+            setTimeout(() => {
+                const proj = {
+                    id: 'proj_' + Date.now(),
+                    title,
+                    brand,
+                    template: templateKey,
+                    darkTheme: false,
+                    modernStyle: false,
+                    dynamicMotion: false,
+                    sections: ['avis'],
+                    messages: [
+                        { role: 'user', text: promptText },
+                        {
+                            role: 'assistant',
+                            text: `J'ai généré « ${title} » avec ${appState.aiMode}. L'aperçu interactif et le code HTML autonome sont ouverts à droite.`
+                        }
+                    ],
+                    code: ''
+                };
+                proj.code = buildStandaloneAppHtml(proj);
+                appState.projects.unshift(proj);
+                appState.activeProjectId = proj.id;
+
+                mountComposer('conversation');
+                renderRecentProjects();
+                syncInterfaceState();
+                setGeneratingUi(false);
+                showToast(`${title} généré`);
+            }, 240);
+        }
+
+        function applyFollowUpPrompt(proj, instruction) {
+            const q = instruction.toLowerCase();
+            const changes = [];
+
+            if (q.includes('sombre') || q.includes('dark') || q.includes('nuit')) {
+                proj.darkTheme = !proj.darkTheme;
+                changes.push(proj.darkTheme ? 'thème sombre activé' : 'thème clair activé');
+            }
+            if (q.includes('moderne') || q.includes('arrondi') || q.includes('pro')) {
+                proj.modernStyle = true;
+                changes.push('style modernisé');
+            }
+            if (q.includes('dynamique') || q.includes('anim') || q.includes('interactif')) {
+                proj.dynamicMotion = true;
+                changes.push('animations dynamiques ajoutées');
+            }
+            if (q.includes('section') || q.includes('faq') || q.includes('contact') || q.includes('avis')) {
+                const addOrder = ['faq', 'contact', 'avis'];
+                const nextSec = addOrder.find(s => !proj.sections.includes(s));
+                if (nextSec) {
+                    proj.sections.push(nextSec);
+                    changes.push(`section « ${nextSec} » ajoutée`);
+                }
+            }
+            if (!changes.length) {
+                proj.modernStyle = true;
+                changes.push('mise à jour appliquée');
+            }
+
+            proj.code = buildStandaloneAppHtml(proj);
+            proj.messages.push({ role: 'user', text: instruction });
+            proj.messages.push({
+                role: 'assistant',
+                text: `Mise à jour effectuée (${changes.join(', ')}) avec ${appState.aiMode}.`
+            });
+
+            syncInterfaceState();
+            showToast(changes[0]);
+        }
+
+        function applyRefinement(type) {
+            const proj = appState.projects.find(p => p.id === appState.activeProjectId);
+            if (!proj) return;
+
+            let summary = '';
+            if (type === 'darker') {
+                proj.darkTheme = !proj.darkTheme;
+                summary = proj.darkTheme ? 'Thème sombre appliqué au projet.' : 'Thème clair appliqué au projet.';
+            } else if (type === 'modern') {
+                proj.modernStyle = !proj.modernStyle;
+                summary = proj.modernStyle ? 'Style moderne activé.' : 'Style classique restauré.';
+            } else if (type === 'section') {
+                const pool = ['faq', 'contact', 'avis'];
+                const next = pool.find(s => !proj.sections.includes(s));
+                if (next) {
+                    proj.sections.push(next);
+                    summary = `Nouvelle section « ${next} » ajoutée.`;
+                } else {
+                    proj.sections = ['avis'];
+                    summary = 'Sections réinitialisées.';
+                }
+            } else if (type === 'dynamic') {
+                proj.dynamicMotion = !proj.dynamicMotion;
+                summary = proj.dynamicMotion ? 'Animations dynamiques activées.' : 'Animations sobres activées.';
+            }
+
+            proj.code = buildStandaloneAppHtml(proj);
+            proj.messages.push({ role: 'assistant', text: summary });
+            syncInterfaceState();
+            showToast(summary);
+        }
+
+        function setGeneratingUi(loading) {
+            const btn = document.getElementById('send-prompt-btn');
+            const spinner = document.getElementById('send-spinner');
+            const label = document.getElementById('send-btn-label');
+            const arrow = document.getElementById('send-arrow-icon');
+            btn.disabled = loading;
+            spinner.classList.toggle('hidden', !loading);
+            arrow.classList.toggle('hidden', loading);
+            label.textContent = loading ? 'Création...' : 'Envoyer';
+        }
+
+        // ============================================================
+        // SYNCHRONISATION DE LA CONVERSATION & ESPACE APERÇU / CODE
+        // ============================================================
+        function syncInterfaceState() {
+            const proj = appState.projects.find(p => p.id === appState.activeProjectId);
+            const welcomeEl = document.getElementById('welcome-state');
+            const convEl = document.getElementById('active-conversation-state');
+            const rightPane = document.getElementById('right-artifact-pane');
+            const exportBtn = document.getElementById('export-html-btn');
+
+            if (!proj) {
+                welcomeEl.classList.remove('hidden');
+                convEl.classList.add('hidden');
+                rightPane.classList.add('hidden');
+                rightPane.classList.remove('flex');
+                exportBtn.classList.add('hidden');
+                exportBtn.classList.remove('inline-flex');
+                return;
+            }
+
+            welcomeEl.classList.add('hidden');
+            convEl.classList.remove('hidden');
+            rightPane.classList.remove('hidden');
+            rightPane.classList.add('flex');
+            exportBtn.classList.remove('hidden');
+            exportBtn.classList.add('inline-flex');
+
+            // Rendu des messages de conversation
+            const msgList = document.getElementById('messages-list');
+            msgList.innerHTML = '';
+            proj.messages.forEach(m => {
+                const bubble = document.createElement('div');
+                if (m.role === 'user') {
+                    bubble.className = 'flex justify-end';
+                    bubble.innerHTML = `<div class="max-w-[85%] rounded-2xl bg-sand border border-stoneLine px-4 py-2.5 text-sm text-ink leading-relaxed">${escapeHtml(m.text)}</div>`;
+                } else {
+                    bubble.className = 'flex items-start gap-2.5';
+                    bubble.innerHTML = `
+                        <span class="w-6 h-6 rounded-full bg-terracotta/15 text-terracotta text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5">SF</span>
+                        <div class="max-w-[85%] rounded-2xl bg-parchment border border-stoneLine px-4 py-2.5 text-sm text-ink leading-relaxed shadow-claudeCard">${escapeHtml(m.text)}</div>
+                    `;
+                }
+                msgList.appendChild(bubble);
+            });
+            const scrollBox = document.getElementById('messages-scroll');
+            scrollBox.scrollTop = scrollBox.scrollHeight;
+
+            // Mise à jour de l'aperçu et du code source
+            document.getElementById('artifact-project-title').textContent = proj.title;
+            document.getElementById('preview-iframe').srcdoc = proj.code;
+            renderCodeLines(proj.code);
+        }
+
+        function switchArtifactTab(tab) {
+            const isPrev = tab === 'preview';
+            document.getElementById('artifact-preview-view').classList.toggle('hidden', !isPrev);
+            document.getElementById('artifact-code-view').classList.toggle('hidden', isPrev);
+            document.getElementById('artifact-code-view').classList.toggle('flex', !isPrev);
+            document.getElementById('viewport-selector').classList.toggle('hidden', !isPrev);
+            document.getElementById('viewport-selector').classList.toggle('sm:flex', isPrev);
+
+            const tPrev = document.getElementById('tab-preview');
+            const tCode = document.getElementById('tab-code');
+            tPrev.className = isPrev
+                ? 'px-3 py-1 rounded-md text-xs font-medium bg-parchment text-ink border border-stoneLine transition cursor-pointer'
+                : 'px-3 py-1 rounded-md text-xs font-medium text-inkMuted hover:text-ink border border-transparent transition cursor-pointer';
+            tCode.className = !isPrev
+                ? 'px-3 py-1 rounded-md text-xs font-medium bg-parchment text-ink border border-stoneLine transition cursor-pointer'
+                : 'px-3 py-1 rounded-md text-xs font-medium text-inkMuted hover:text-ink border border-transparent transition cursor-pointer';
+        }
+
+        function setViewport(vp) {
+            const frame = document.getElementById('device-frame');
+            ['pc', 'tablet', 'mobile'].forEach(k => {
+                const btn = document.getElementById(`vp-${k}`);
+                btn.className = (k === vp)
+                    ? 'px-2.5 py-1 rounded-md text-xs font-medium bg-parchment text-ink border border-stoneLine transition cursor-pointer'
+                    : 'px-2.5 py-1 rounded-md text-xs font-medium text-inkMuted hover:text-ink border border-transparent transition cursor-pointer';
+            });
+
+            if (vp === 'pc') {
+                frame.style.width = '100%';
+                frame.style.height = '100%';
+                frame.style.maxWidth = '100%';
+            } else if (vp === 'tablet') {
+                frame.style.width = '768px';
+                frame.style.height = '96%';
+                frame.style.maxWidth = '100%';
+            } else if (vp === 'mobile') {
+                frame.style.width = '390px';
+                frame.style.height = '94%';
+                frame.style.maxWidth = '100%';
+            }
+        }
+
+        function renderCodeLines(codeStr) {
+            const lines = codeStr.split('\n');
+            document.getElementById('code-stats').textContent = `index.html • ${lines.length} lignes`;
+            const container = document.getElementById('source-code-lines');
+            const frag = document.createDocumentFragment();
+            lines.forEach((line, i) => {
+                const row = document.createElement('div');
+                row.className = 'code-line';
+                const num = document.createElement('span');
+                num.className = 'code-line-num';
+                num.textContent = String(i + 1);
+                const txt = document.createElement('span');
+                txt.className = 'code-line-content';
+                txt.textContent = line;
+                row.appendChild(num);
+                row.appendChild(txt);
+                frag.appendChild(row);
+            });
+            container.innerHTML = '';
+            container.appendChild(frag);
+        }
+
+        function copySourceCode() {
+            const proj = appState.projects.find(p => p.id === appState.activeProjectId);
+            if (!proj) return;
+            const ta = document.createElement('textarea');
+            ta.value = proj.code;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                const lbl = document.getElementById('copy-code-text');
+                lbl.textContent = 'Copié !';
+                setTimeout(() => { lbl.textContent = 'Copier le code'; }, 1800);
+                showToast('Code source copié');
+            } catch (_) {
+                showToast('Copie impossible');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function exportActiveHtml() {
+            const proj = appState.projects.find(p => p.id === appState.activeProjectId);
+            if (!proj) return;
+            const slug = proj.title
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-|-$/g, '') || 'projet-studioflow';
+            const blob = new Blob([proj.code], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${slug}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exporté : ${slug}.html`);
+        }
+
+        function escapeHtml(s) {
+            return String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ============================================================
+        // GÉNÉRATEUR AUTONOME DE SITES & APPS HTML INDÉPENDANTS
+        // ============================================================
+        function buildStandaloneAppHtml(proj) {
+            const dark = proj.darkTheme;
+            const bg = dark ? '#071E26' : '#F4FBFC';
+            const surface = dark ? '#0D2B36' : '#FFFFFF';
+            const soft = dark ? '#133846' : '#EBF7FA';
+            const fg = dark ? '#EBF7FA' : '#083344';
+            const muted = dark ? '#8AB4C2' : '#335C67';
+            const border = dark ? 'rgba(184,220,229,0.16)' : '#B8DCE5';
+            const accent = proj.modernStyle ? '#0891B2' : '#0E7490';
+            const radius = proj.modernStyle ? '20px' : '12px';
+            const hoverLift = proj.dynamicMotion ? 'transform: translateY(-3px);' : '';
+            const btnLift = proj.dynamicMotion ? 'transform: translateY(-2px);' : '';
+
+            const brand = escapeHtml(proj.brand);
+            const firstPrompt = escapeHtml((proj.messages[0] && proj.messages[0].text) || 'Projet généré hors ligne avec StudioFlow IA.');
+
+            const sharedCss = `
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body {
+                    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+                    background: ${bg};
+                    color: ${fg};
+                    line-height: 1.6;
+                }
+                .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+                .nav { border-bottom: 1px solid ${border}; background: ${surface}; position: sticky; top: 0; z-index: 10; }
+                .nav-in { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+                .brand { font-weight: 700; font-size: 16px; color: ${fg}; text-decoration: none; }
+                .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: ${soft}; color: ${accent}; border: 1px solid ${border}; }
+                .hero { padding: 44px 0 24px; }
+                .hero h1 { font-size: clamp(28px, 4.4vw, 42px); line-height: 1.15; letter-spacing: -0.02em; margin-top: 10px; font-weight: 800; }
+                .hero p { color: ${muted}; margin-top: 12px; max-width: 640px; font-size: 15px; }
+                .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+                .btn {
+                    background: ${accent}; color: #fff; border: none; border-radius: ${radius};
+                    padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+                    text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+                    transition: transform 0.16s ease, opacity 0.16s ease;
+                }
+                .btn:hover { opacity: 0.92; ${btnLift} }
+                .btn-sec {
+                    background: ${soft}; color: ${fg}; border: 1px solid ${border}; border-radius: ${radius};
+                    padding: 10px 14px; font-size: 13px; font-weight: 500; cursor: pointer;
+                    transition: transform 0.16s ease;
+                }
+                .btn-sec:hover { ${btnLift} }
+                .sec { padding: 24px 0; }
+                .sec-title { font-size: 19px; font-weight: 700; margin-bottom: 14px; }
+                .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+                .stack { display: flex; flex-direction: column; gap: 10px; }
+                .card {
+                    background: ${surface}; border: 1px solid ${border}; border-radius: ${radius};
+                    padding: 18px; transition: transform 0.2s ease, border-color 0.2s ease;
+                }
+                .card:hover { border-color: ${accent}; ${hoverLift} }
+                .muted { color: ${muted}; font-size: 13px; }
+                .accent { color: ${accent}; font-weight: 700; }
+                .inp {
+                    width: 100%; background: ${bg}; color: ${fg}; border: 1px solid ${border};
+                    border-radius: 10px; padding: 10px 12px; font-size: 13px; font-family: inherit;
+                }
+                footer { border-top: 1px solid ${border}; padding: 22px 0; margin-top: 32px; color: ${muted}; font-size: 12px; }
+            `;
+
+            let extraSections = '';
+            if (proj.sections.includes('avis')) {
+                extraSections += `
+                <section class="wrap sec">
+                    <h2 class="sec-title">Avis utilisateurs</h2>
+                    <div class="grid-3">
+                        <div class="card"><p class="muted">"Mise en page claire, chargement instantané et navigation simple."</p><div class="accent" style="margin-top:10px;font-size:12px;">Camille R.</div></div>
+                        <div class="card"><p class="muted">"Très agréable sur téléphone comme sur grand écran."</p><div class="accent" style="margin-top:10px;font-size:12px;">Noah D.</div></div>
+                        <div class="card"><p class="muted">"Parfait pour tester une idée et exporter en HTML."</p><div class="accent" style="margin-top:10px;font-size:12px;">Inès M.</div></div>
+                    </div>
+                </section>`;
+            }
+            if (proj.sections.includes('faq')) {
+                extraSections += `
+                <section class="wrap sec">
+                    <h2 class="sec-title">Questions fréquentes</h2>
+                    <div class="stack">
+                        <div class="card"><strong>Ce fichier fonctionne-t-il sans serveur ?</strong><p class="muted" style="margin-top:4px;">Oui, tout est regroupé dans un fichier HTML autonome.</p></div>
+                        <div class="card"><strong>Peut-on modifier le thème et les sections ?</strong><p class="muted" style="margin-top:4px;">Oui, directement depuis la conversation StudioFlow IA.</p></div>
+                    </div>
+                </section>`;
+            }
+            if (proj.sections.includes('contact')) {
+                extraSections += `
+                <section class="wrap sec">
+                    <div class="card" style="max-width:520px;">
+                        <h2 class="sec-title" style="margin-bottom:6px;">Contact</h2>
+                        <p class="muted" style="margin-bottom:14px;">Laissez un message rapide.</p>
+                        <form onsubmit="event.preventDefault(); document.getElementById('sentMsg').style.display='block'; this.reset();" class="stack">
+                            <input type="text" required placeholder="Votre nom" class="inp">
+                            <input type="email" required placeholder="Votre adresse email" class="inp">
+                            <textarea rows="3" required placeholder="Votre message..." class="inp"></textarea>
+                            <button type="submit" class="btn">Envoyer le message</button>
+                            <div id="sentMsg" class="accent" style="display:none;font-size:12.5px;">Message envoyé.</div>
+                        </form>
+                    </div>
+                </section>`;
+            }
+
+            if (proj.template === 'sneakers') {
+                return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${brand} — Boutique Sneakers</title>
+<style>
+${sharedCss}
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.top-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.cart-bar { margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap nav-in"><a class="brand" href="#">${brand}</a><span class="pill">Boutique Sneakers</span></div></nav>
+<header class="wrap hero">
+  <span class="pill">Nouvelle sélection</span>
+  <h1>${brand} — Sneakers & Streetwear</h1>
+  <p>${firstPrompt}</p>
+  <div class="btn-row"><a href="#catalogue" class="btn">Voir la sélection</a></div>
+</header>
+<section id="catalogue" class="wrap sec">
+  <div class="filters">
+    <button class="btn" onclick="filterItems('all')">Tout</button>
+    <button class="btn-sec" onclick="filterItems('sneakers')">Sneakers</button>
+    <button class="btn-sec" onclick="filterItems('street')">Streetwear</button>
+  </div>
+  <div id="shopGrid" class="grid-3"></div>
+  <div class="card cart-bar">
+    <div>Panier : <strong id="bagCount">0</strong> article(s) — <span class="accent" id="bagTotal">0 €</span></div>
+    <button class="btn" onclick="checkoutBag()">Commander</button>
+  </div>
+</section>
+${extraSections}
+<footer><div class="wrap">${brand} • Boutique autonome</div></footer>
+<script>
+const products = [
+  { id: 1, title: 'Runner 92 Sable', type: 'sneakers', price: 130, desc: 'Amorti souple et empeigne aérée.' },
+  { id: 2, title: 'Low Court Crème', type: 'sneakers', price: 118, desc: 'Silhouette épurée pour tous les jours.' },
+  { id: 3, title: 'Sweat Capuche Terre', type: 'street', price: 76, desc: 'Molleton épais et coupe structurée.' },
+  { id: 4, title: 'Veste Atelier', type: 'street', price: 95, desc: 'Coupe droite et finitions soignées.' }
+];
+let cart = [];
+function renderShop(cat) {
+  const items = cat === 'all' ? products : products.filter(p => p.type === cat);
+  document.getElementById('shopGrid').innerHTML = items.map(p => \`
+    <article class="card">
+      <div class="top-card"><strong>\${p.title}</strong><span class="accent">\${p.price} €</span></div>
+      <p class="muted" style="margin-bottom:12px;">\${p.desc}</p>
+      <button class="btn-sec" onclick="addProduct(\${p.id})">Ajouter au panier</button>
+    </article>
+  \`).join('');
+}
+function filterItems(cat) { renderShop(cat); }
+function addProduct(id) {
+  const item = products.find(p => p.id === id);
+  if (item) { cart.push(item); updateBag(); }
+}
+function updateBag() {
+  document.getElementById('bagCount').textContent = cart.length;
+  const total = cart.reduce((acc, p) => acc + p.price, 0);
+  document.getElementById('bagTotal').textContent = total + ' €';
+}
+function checkoutBag() {
+  if (!cart.length) return;
+  cart = [];
+  updateBag();
+  alert('Commande enregistrée.');
+}
+renderShop('all');
+<\/script>
+</body>
+</html>`;
+            }
+
+            if (proj.template === 'arcade') {
+                return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${brand} — Mini-Jeu Arcade</title>
+<style>
+${sharedCss}
+.bar-hud { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; }
+canvas { width: 100%; height: 240px; border-radius: 10px; background: #141210; display: block; touch-action: manipulation; }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap nav-in"><a class="brand" href="#">${brand}</a><span class="pill">Arcade</span></div></nav>
+<header class="wrap hero" style="padding-bottom:14px;">
+  <span class="pill">Clavier • Clic • Tactile</span>
+  <h1>${brand}</h1>
+  <p>Appuyez sur <strong>Espace</strong> ou <strong>Flèche Haut</strong>, ou cliquez sur la zone de jeu pour sauter.</p>
+</header>
+<section class="wrap sec">
+  <div class="card">
+    <div class="bar-hud">
+      <div>Score : <strong class="accent" id="curScore">0</strong></div>
+      <div>Meilleur : <strong id="topScore">0</strong></div>
+      <button class="btn" style="padding:6px 12px;font-size:12px;" onclick="restartGame()">Recommencer</button>
+    </div>
+    <canvas id="gameBoard" width="760" height="240"></canvas>
+  </div>
+</section>
+${extraSections}
+<footer><div class="wrap">${brand} • Mini-Jeu Arcade</div></footer>
+<script>
+const board = document.getElementById('gameBoard');
+const gctx = board.getContext('2d');
+let hero = { x: 60, y: 176, size: 26, vy: 0, grounded: true };
+let walls = [];
+let score = 0, best = 0, frame = 0, alive = true;
+function jumpNow() {
+  if (!alive) { restartGame(); return; }
+  if (hero.grounded) { hero.vy = -11; hero.grounded = false; }
+}
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); jumpNow(); }
+});
+board.addEventListener('pointerdown', jumpNow);
+function restartGame() {
+  hero = { x: 60, y: 176, size: 26, vy: 0, grounded: true };
+  walls = [];
+  score = 0;
+  frame = 0;
+  alive = true;
+  document.getElementById('curScore').textContent = '0';
+}
+function loop() {
+  gctx.clearRect(0, 0, board.width, board.height);
+  const groundY = 202;
+  gctx.fillStyle = 'rgba(255,255,255,0.16)';
+  gctx.fillRect(0, groundY, board.width, 2);
+  if (alive) {
+    hero.vy += 0.65;
+    hero.y += hero.vy;
+    if (hero.y >= groundY - hero.size) { hero.y = groundY - hero.size; hero.vy = 0; hero.grounded = true; }
+    frame++;
+    if (frame % 74 === 0) {
+      const h = 20 + Math.floor(Math.random() * 24);
+      walls.push({ x: board.width, y: groundY - h, w: 18, h });
+    }
+    for (let i = walls.length - 1; i >= 0; i--) {
+      const w = walls[i];
+      w.x -= 5.5;
+      if (hero.x < w.x + w.w && hero.x + hero.size > w.x && hero.y < w.y + w.h && hero.y + hero.size > w.y) alive = false;
+      if (w.x + w.w < 0) {
+        walls.splice(i, 1);
+        score++;
+        document.getElementById('curScore').textContent = score;
+        if (score > best) { best = score; document.getElementById('topScore').textContent = best; }
+      }
+    }
+  }
+  gctx.fillStyle = '${accent}';
+  gctx.fillRect(hero.x, hero.y, hero.size, hero.size);
+  gctx.fillStyle = '#F4F1EA';
+  walls.forEach(w => gctx.fillRect(w.x, w.y, w.w, w.h));
+  if (!alive) {
+    gctx.fillStyle = '#FFFFFF';
+    gctx.font = 'bold 15px Inter, sans-serif';
+    gctx.fillText('Partie terminée — Cliquez ou appuyez sur Espace pour rejouer', 125, 114);
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+<\/script>
+</body>
+</html>`;
+            }
+
+            if (proj.template === 'app') {
+                return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${brand} — App Tâches & Calculatrice</title>
+<style>
+${sharedCss}
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+.add-line { display: flex; gap: 8px; margin-bottom: 12px; }
+.task-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; border: 1px solid ${border}; font-size: 13px; }
+.done-txt { text-decoration: line-through; opacity: 0.55; }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap nav-in"><a class="brand" href="#">${brand}</a><span class="pill">Tâches & Calculatrice</span></div></nav>
+<header class="wrap hero" style="padding-bottom:14px;">
+  <span class="pill">Application web</span>
+  <h1>${brand}</h1>
+  <p>Gérez votre liste de tâches et réalisez vos calculs rapides sans quitter la page.</p>
+</header>
+<section class="wrap sec split">
+  <div class="card">
+    <h2 class="sec-title">Liste de tâches</h2>
+    <form onsubmit="createTask(event)" class="add-line">
+      <input id="taskField" type="text" required placeholder="Nouvelle tâche..." class="inp">
+      <button type="submit" class="btn">Ajouter</button>
+    </form>
+    <div id="taskContainer" class="stack"></div>
+  </div>
+  <div class="card">
+    <h2 class="sec-title">Calculatrice</h2>
+    <input id="calcDisplay" type="text" value="0" readonly class="inp" style="font-size:18px;font-weight:700;text-align:right;">
+    <div class="keys">
+      <button class="btn-sec" onclick="tapKey('7')">7</button>
+      <button class="btn-sec" onclick="tapKey('8')">8</button>
+      <button class="btn-sec" onclick="tapKey('9')">9</button>
+      <button class="btn-sec" onclick="tapKey(' / ')">/</button>
+      <button class="btn-sec" onclick="tapKey('4')">4</button>
+      <button class="btn-sec" onclick="tapKey('5')">5</button>
+      <button class="btn-sec" onclick="tapKey('6')">6</button>
+      <button class="btn-sec" onclick="tapKey(' * ')">*</button>
+      <button class="btn-sec" onclick="tapKey('1')">1</button>
+      <button class="btn-sec" onclick="tapKey('2')">2</button>
+      <button class="btn-sec" onclick="tapKey('3')">3</button>
+      <button class="btn-sec" onclick="tapKey(' - ')">-</button>
+      <button class="btn-sec" onclick="resetCalc()">C</button>
+      <button class="btn-sec" onclick="tapKey('0')">0</button>
+      <button class="btn" onclick="evalCalc()">=</button>
+      <button class="btn-sec" onclick="tapKey(' + ')">+</button>
+    </div>
+  </div>
+</section>
+${extraSections}
+<footer><div class="wrap">${brand} • App Tâches & Calculatrice</div></footer>
+<script>
+let tasks = [
+  { id: 1, label: 'Préparer les priorités du jour', done: true },
+  { id: 2, label: 'Vérifier le rendu mobile', done: false }
+];
+function createTask(e) {
+  e.preventDefault();
+  const inp = document.getElementById('taskField');
+  if (!inp.value.trim()) return;
+  tasks.unshift({ id: Date.now(), label: inp.value.trim(), done: false });
+  inp.value = '';
+  drawTasks();
+}
+function toggleTask(id) {
+  tasks = tasks.map(t => t.id === id ? { ...t, done: !t.done } : t);
+  drawTasks();
+}
+function removeTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  drawTasks();
+}
+function drawTasks() {
+  document.getElementById('taskContainer').innerHTML = tasks.map(t => \`
+    <div class="task-item">
+      <span onclick="toggleTask(\${t.id})" class="\${t.done ? 'done-txt' : ''}" style="cursor:pointer;">\${t.label}</span>
+      <button onclick="removeTask(\${t.id})" class="btn-sec" style="padding:4px 8px;font-size:11px;">Suppr.</button>
+    </div>
+  \`).join('');
+}
+let exprStr = '';
+function tapKey(v) {
+  if (exprStr === '0' && !v.trim().match(/[+\\-*/]/)) exprStr = '';
+  exprStr += v;
+  document.getElementById('calcDisplay').value = exprStr || '0';
+}
+function resetCalc() {
+  exprStr = '';
+  document.getElementById('calcDisplay').value = '0';
+}
+function evalCalc() {
+  try {
+    const safe = exprStr.replace(/[^0-9+\\-*/.() ]/g, '');
+    if (!safe.trim()) return;
+    const out = Function('"use strict";return (' + safe + ')')();
+    exprStr = String(Number.isFinite(out) ? Number(out.toFixed(6)) : 'Erreur');
+    document.getElementById('calcDisplay').value = exprStr;
+  } catch (_) {
+    document.getElementById('calcDisplay').value = 'Erreur';
+    exprStr = '';
+  }
+}
+drawTasks();
+<\/script>
+</body>
+</html>`;
+            }
+
+            if (proj.template === 'portfolio') {
+                return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${brand} — Portfolio</title>
+<style>${sharedCss}</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap nav-in"><a class="brand" href="#">${brand}</a><span class="pill">Portfolio</span></div></nav>
+<header class="wrap hero">
+  <span class="pill">Design & Produit</span>
+  <h1>${brand} — Créations web</h1>
+  <p>${firstPrompt}</p>
+  <div class="btn-row"><a href="#projets" class="btn">Explorer les projets</a></div>
+</header>
+<section id="projets" class="wrap sec">
+  <h2 class="sec-title">Réalisations</h2>
+  <div class="grid-3">
+    <div class="card"><span class="accent" style="font-size:12px;">Application</span><h3 style="margin-top:4px;">Espace Notes</h3><p class="muted" style="margin-top:6px;">Outil clair pour organiser les idées et tâches.</p></div>
+    <div class="card"><span class="accent" style="font-size:12px;">Boutique</span><h3 style="margin-top:4px;">Ligne Essentielle</h3><p class="muted" style="margin-top:6px;">Catalogue fluide avec panier intégré.</p></div>
+    <div class="card"><span class="accent" style="font-size:12px;">Identité</span><h3 style="margin-top:4px;">Maison Rive</h3><p class="muted" style="margin-top:6px;">Mise en page éditoriale et typographie lisible.</p></div>
+  </div>
+</section>
+${extraSections}
+<footer><div class="wrap">${brand} • Portfolio</div></footer>
+</body>
+</html>`;
+            }
+
+            // Studio beat & musique avec lecteur audio synthétique Web Audio API
+            return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${brand} — Studio Beat & Musique</title>
+<style>
+${sharedCss}
+.player-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap nav-in"><a class="brand" href="#">${brand}</a><span class="pill">Studio Beat & Musique</span></div></nav>
+<header class="wrap hero">
+  <span class="pill">Beats • Sessions • Mix</span>
+  <h1>${brand} — Studio Beat & Musique</h1>
+  <p>${firstPrompt}</p>
+  <div class="btn-row">
+    <button class="btn" onclick="toggleAudioBeat()">Écouter un extrait</button>
+    <a href="#beats" class="btn-sec" style="text-decoration:none;">Catalogue</a>
+  </div>
+</header>
+<section class="wrap sec">
+  <div class="card player-bar">
+    <div>
+      <strong>Extrait — Velvet Pulse (102 BPM)</strong>
+      <p class="muted" id="audioStatus">Prêt pour l'écoute synthétique.</p>
+    </div>
+    <button class="btn" id="audioToggleBtn" onclick="toggleAudioBeat()">Lecture</button>
+  </div>
+</section>
+<section id="beats" class="wrap sec">
+  <h2 class="sec-title">Beats & Sessions</h2>
+  <div class="grid-3">
+    <div class="card"><strong>Velvet Pulse</strong><p class="muted" style="margin-top:6px;">102 BPM • Nappes chaudes et groove souple.</p></div>
+    <div class="card"><strong>Warm Echo</strong><p class="muted" style="margin-top:6px;">95 BPM • Accord doux et rythme posé.</p></div>
+    <div class="card"><strong>Mix & Mastering</strong><p class="muted" style="margin-top:6px;">Équilibrage clair pour vos sorties.</p></div>
+  </div>
+</section>
+${extraSections}
+<footer><div class="wrap">${brand} • Studio Beat & Musique</div></footer>
+<script>
+let audioCtx = null, intervalId = null, playingAudio = false;
+function playPulse(freq, dur) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + dur);
+}
+function toggleAudioBeat() {
+  const btn = document.getElementById('audioToggleBtn');
+  const st = document.getElementById('audioStatus');
+  if (!playingAudio) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx && Ctx) audioCtx = new Ctx();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    playingAudio = true;
+    btn.textContent = 'Pause';
+    st.textContent = 'Lecture en cours...';
+    const notes = [196, 246.94, 293.66, 392];
+    let idx = 0;
+    intervalId = setInterval(() => { playPulse(notes[idx % notes.length], 0.24); idx++; }, 588);
+  } else {
+    playingAudio = false;
+    btn.textContent = 'Lecture';
+    st.textContent = 'En pause.';
+    clearInterval(intervalId);
+  }
+}
+<\/script>
+</body>
+</html>`;
+        }
+    </script>
+</body>
+</html>
